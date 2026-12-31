@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f1117">
+<meta name="mobile-web-app-capable" content="yes">
+<title>HUDSON STC Studio</title>
+<style>
+  :root {
+    --bg: #0f1117; --card: #171c26; --card2: #212838; --border: #2c354a;
+    --text: #eef2f8; --muted: #8d98b0; --accent: #3b82f6; --green: #22c55e;
+    --warn: #f59e0b; --danger: #ef4444; --purple: #a78bfa; --gold: #eab308;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 78px; }
+  .topbar {
+    position: sticky; top: 0; z-index: 20; background: rgba(15,17,23,0.95);
+    backdrop-filter: blur(8px); border-bottom: 1px solid var(--border);
+    padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .top-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--danger); flex-shrink: 0; }
+  .dot.on { background: var(--green); box-shadow: 0 0 10px var(--green); }
+  .title { font-weight: 800; font-size: 15px; white-space: nowrap; }
+  .status { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  button {
+    background: var(--card2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 10px; padding: 9px 12px; font-size: 13px; font-weight: 700;
+    cursor: pointer; min-height: 40px; transition: 0.12s;
+  }
+  button:active:not(:disabled) { transform: scale(0.97); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.on { background: #14532d; border-color: var(--green); color: #bbf7d0; }
+  button.dirty { background: var(--warn); border-color: var(--warn); color: #111; }
+  button.danger { border-color: #6b262c; color: #fca5a5; }
+  button.wizard { background: #1e293b; border-color: #3b82f6; color: #93c5fd; }
+  .container { max-width: 960px; margin: 0 auto; padding: 12px; }
+  .tab-panel { display: none; flex-direction: column; gap: 12px; }
+  .tab-panel.active { display: flex; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+  .card h2 { margin: 0 0 10px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .kits { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .kit-btn {
+    padding: 11px 10px; text-align: left; display: flex; align-items: center; gap: 9px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+  }
+  .kit-btn .kit-ico { width: 28px; height: 28px; flex-shrink: 0; }
+  .kit-btn .kit-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .kit-btn strong { font-size: 14px; }
+  .kit-btn span { font-size: 11px; color: var(--muted); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kit-btn.active { background: #1c355e; border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .kit-btn.active span { color: #bfdbfe; }
+
+  /* INTERAKTIVNI PUDORYS SOUPRAVY */
+  .kit-stage {
+    background: radial-gradient(circle at 50% 45%, #1c2436 0%, #111520 75%);
+    border: 1px solid var(--border); border-radius: 14px; padding: 10px 10px 8px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .kit-svg { width: 100%; max-width: 440px; margin: 0 auto; display: block; touch-action: manipulation; user-select: none; }
+  .kpad { cursor: pointer; }
+  .kpad .k-sel { opacity: 0; transition: opacity 0.14s; }
+  .kpad.sel .k-sel { opacity: 1; }
+  .kpad .k-hit { opacity: 0; transition: opacity 0.12s ease-out; pointer-events: none; }
+  .kpad.choked .k-choke { opacity: 1; }
+  .kpad .k-choke { opacity: 0; transition: opacity 0.1s; pointer-events: none; }
+  .kpad text { pointer-events: none; font-family: system-ui, -apple-system, sans-serif; }
+  .stage-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: rgba(15,17,23,0.75); border: 1px solid var(--border); border-radius: 10px;
+    padding: 7px 10px;
+  }
+  .stage-info { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .stage-info .ico { width: 28px; height: 28px; flex-shrink: 0; }
+  .stage-name { font-size: 13px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stage-sub { font-size: 11px; color: var(--muted); }
+  .stage-btns { display: flex; gap: 6px; flex-shrink: 0; }
+  .stage-btns button { padding: 6px 10px; min-height: 34px; font-size: 12px; }
+
+  /* KARTY PADU */
+  .pads { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .pad {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px;
+    cursor: pointer; transition: 0.1s; display: flex; flex-direction: column; gap: 5px;
+  }
+  .pad.sel { border-color: var(--accent); background: #192338; }
+  .pad.hit { border-color: var(--green); background: #163626; }
+  .pad-top { display: flex; align-items: center; gap: 8px; }
+  .pad-ico { width: 32px; height: 32px; flex-shrink: 0; }
+  .pad-hwrap { flex: 1; min-width: 0; }
+  .pad-h { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; font-weight: 700; gap: 4px; }
+  .pad-h span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pad-sub { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); gap: 4px; }
+  .meter { height: 8px; background: #0b0e14; border-radius: 5px; position: relative; overflow: hidden; border: 1px solid #232b3e; }
+  .meter-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #22c55e, #f59e0b, #ef4444); transition: width 0.06s linear; }
+  .meter-thr { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; }
+
+  /* PILULKY A INSPEKTOR */
+  .pill-strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+  .pill {
+    flex-shrink: 0; padding: 6px 10px; font-size: 12px; border-radius: 99px; min-height: 36px;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .pill svg { width: 18px; height: 18px; flex-shrink: 0; }
+  .pill.sel { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .insp-head { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .insp-head .ico { width: 32px; height: 32px; flex-shrink: 0; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .ctrl { display: flex; flex-direction: column; gap: 5px; }
+  .ctrl label { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .ctrl label strong { color: var(--text); }
+  input[type=range] { width: 100%; height: 28px; accent-color: var(--accent); margin: 0; }
+  input[type=range]:disabled { opacity: 0.35; }
+  select, input[type=number] {
+    width: 100%; background: var(--card2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 9px 10px; font-size: 14px; min-height: 40px;
+  }
+  .sub-box {
+    margin-top: 12px; background: #10141e; border: 1px solid var(--border);
+    border-radius: 10px; padding: 11px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .sub-box-title { font-size: 12px; font-weight: 700; color: #93c5fd; display: flex; justify-content: space-between; align-items: center; }
+  .curve-row { display: flex; align-items: center; gap: 12px; background: #10141d; border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-top: 10px; }
+  .hit-log { display: flex; flex-direction: column; gap: 5px; }
+  .hit-row {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--card2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 10px; font-size: 12px;
+  }
+  .tag-slope {
+    font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 99px;
+    background: #3b0764; border: 1px solid var(--purple); color: #e9d5ff; margin-left: 6px;
+  }
+
+  /* HI-HAT VIZUALIZACE */
+  .hh-vis-row { display: flex; align-items: center; gap: 12px; margin: 6px 0 12px; }
+  .hh-svg-box {
+    width: 72px; height: 58px; flex-shrink: 0; background: #0a0d13;
+    border: 1px solid var(--border); border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .hh-bar-col { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+  .hh-bar { position: relative; height: 26px; background: #0a0d13; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .hh-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #3b82f6); transition: width 0.05s linear; }
+  .hh-dead { position: absolute; top: 0; bottom: 0; background: rgba(239,68,68,0.25); }
+  .hh-line { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--warn); }
+  .chokes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .choke {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 9px; border-radius: 10px; font-size: 12px; background: var(--card2);
+    border: 1px solid var(--border); color: var(--muted);
+  }
+  .choke.on { background: #4c1d95; border-color: var(--purple); color: #fff; }
+
+  .bottom-nav {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 20;
+    background: #131722; border-top: 1px solid var(--border);
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 6px 8px;
+  }
+  .nav-btn {
+    background: transparent; border: none; color: var(--muted); font-size: 11px;
+    padding: 6px 4px; border-radius: 10px; min-height: 48px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  }
+  .nav-btn svg { width: 18px; height: 18px; }
+  .nav-btn.active { background: var(--card2); color: var(--accent); }
+  .toast {
+    position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%);
+    background: #1e293b; border: 1px solid var(--accent); padding: 9px 16px;
+    border-radius: 99px; font-size: 13px; display: none; z-index: 60; white-space: nowrap;
+  }
+  .hint { font-size: 12px; color: var(--muted); line-height: 1.45; }
+
+  /* KALIBRACNI MODAL */
+  .modal-bg {
+    position: fixed; inset: 0; z-index: 50; background: rgba(6,8,12,0.84);
+    backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; padding: 14px;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    width: 100%; max-width: 480px; max-height: 92vh; overflow-y: auto;
+    background: var(--card); border: 1px solid var(--accent); border-radius: 16px;
+    padding: 18px; display: flex; flex-direction: column; gap: 14px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+  }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .modal-head h3 { margin: 0; font-size: 17px; }
+  .step-tag { font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 99px; background: #1c355e; color: #93c5fd; }
+  .wiz-big {
+    background: #10141e; border: 1px solid var(--border); border-radius: 12px;
+    padding: 16px; text-align: center; display: flex; flex-direction: column; gap: 10px;
+  }
+  .wiz-counter { font-size: 32px; font-weight: 800; color: var(--accent); letter-spacing: 1px; }
+  .wiz-dots { display: flex; justify-content: center; gap: 8px; }
+  .wiz-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--card2); border: 1px solid var(--border); }
+  .wiz-dot.done { background: var(--green); border-color: var(--green); box-shadow: 0 0 8px rgba(34,197,94,0.5); }
+  .wiz-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 26px; }
+  .chip { padding: 3px 9px; border-radius: 99px; font-size: 12px; font-weight: 700; background: var(--card2); border: 1px solid var(--border); }
+  .prog-bar { height: 10px; background: #0a0d13; border-radius: 6px; overflow: hidden; border: 1px solid var(--border); }
+  .prog-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.08s linear; }
+  .alert { padding: 10px 12px; border-radius: 10px; font-size: 12px; line-height: 1.45; border: 1px solid; }
+  .alert.ok { background: rgba(34,197,94,0.12); border-color: #166534; color: #bbf7d0; }
+  .alert.warn { background: rgba(245,158,11,0.12); border-color: #854d0e; color: #fde68a; }
+  .alert.err { background: rgba(239,68,68,0.14); border-color: #7f1d1d; color: #fecaca; }
+  .sum-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .sum-table th, .sum-table td { padding: 7px 6px; border-bottom: 1px solid var(--border); text-align: left; }
+  .sum-table th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; }
+  .sum-table td:last-child { font-weight: 800; color: var(--green); text-align: right; }
+  .sum-table td:nth-child(2) { color: var(--muted); text-align: right; }
+  .modal-foot { display: flex; gap: 8px; flex-wrap: wrap; }
+  .modal-foot button { flex: 1; }
+  @media (min-width: 720px) { .kits, .pads { grid-template-columns: repeat(4, 1fr); } }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="top-row">
+    <div class="brand">
+      <div id="dot" class="dot"></div>
+      <div>
+        <div class="title">HUDSON STC Studio</div>
+        <div id="statusTxt" class="status">Odpojeno • Připoj přes Bluetooth</div>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="btnBle" class="primary">Bluetooth</button>
+      <button id="btnUsb" style="display:none;">USB</button>
+    </div>
+  </div>
+  <div class="top-row">
+    <button id="btnMon" disabled style="flex:1;">Živý monitor: VYP (hraní)</button>
+    <button id="btnSave" disabled style="flex:1;">Uložit do ESP32</button>
+  </div>
+</div>
+
+<div class="container">
+  <!-- TAB 1: SESTAVY A PADY -->
+  <section id="tab-kits" class="tab-panel active">
+    <div class="kits">
+      <button class="kit-btn" data-kit="0">
+        <span class="kit-ico" data-kico="tom"></span>
+        <span class="kit-txt"><strong>1. Rock</strong><span>3× Tom • Crash • Ride</span></span>
+      </button>
+      <button class="kit-btn" data-kit="1">
+        <span class="kit-ico" data-kico="china"></span>
+        <span class="kit-txt"><strong>2. Metal</strong><span>China • Tvrdší kopák</span></span>
+      </button>
+      <button class="kit-btn" data-kit="2">
+        <span class="kit-ico" data-kico="splash"></span>
+        <span class="kit-txt"><strong>3. Jazz</strong><span>Bell + Splash • Ghost</span></span>
+      </button>
+      <button class="kit-btn" data-kit="3">
+        <span class="kit-ico" data-kico="crash"></span>
+        <span class="kit-txt"><strong>4. Custom</strong><span>3× Činel (Crash 2)</span></span>
+      </button>
+    </div>
+
+    <!-- INTERAKTIVNI PUDORYS BICI SOUPRAVY -->
+    <div class="kit-stage">
+      <svg id="kitSvg" class="kit-svg" viewBox="0 0 360 226" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="stage-bar">
+        <div class="stage-info">
+          <div id="stageIco" class="ico"></div>
+          <div style="min-width:0;">
+            <div id="stageName" class="stage-name">Snare (D0)</div>
+            <div id="stageSub" class="stage-sub">Nota 38 • Práh 110 • 2× klepni na buben pro ladění</div>
+          </div>
+        </div>
+        <div class="stage-btns">
+          <button id="btnStageTest" disabled>Test</button>
+          <button id="btnStageEdit" class="primary">Ladit</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <button id="btnWizPadQuick" class="wizard" disabled>Kalibrovat pad</button>
+      <button id="btnWizXtalkQuick" class="wizard" disabled>Test přeslechů</button>
+    </div>
+
+    <div class="hint">Klepni na libovolný buben nebo činel pro výběr a ladění. Při hraní nech <strong>Živý monitor VYP</strong>.</div>
+    <div id="padGrid" class="pads"></div>
+  </section>
+
+  <!-- TAB 2: LADENI PADU -->
+  <section id="tab-pad" class="tab-panel">
+    <div id="padPills" class="pill-strip"></div>
+
+    <div class="card">
+      <h2>
+        <span class="insp-head">
+          <span id="inspIco" class="ico"></span>
